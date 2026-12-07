@@ -1,0 +1,26 @@
+export type Flight = {
+  id: string;
+  airline: string;
+  route: string;
+  departure: string;
+  arrival: string;
+  departureAt?: string;
+  arrivalAt?: string;
+  departureDate?: string;
+  arrivalDate?: string;
+  duration: string;
+  price: number;
+  currency: string;
+  seatsLeft: number;
+  stops?: number;
+  originCode?: string;
+  destinationCode?: string;
+  liveMode?: boolean;
+};
+
+export type FlightSearchMeta = {
+  provider: string;
+  liveMode: boolean;
+  originCode?: string;
+  destinationCode?: string;
+};

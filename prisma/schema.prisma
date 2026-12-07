@@ -1,0 +1,192 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                           String               @id @default(cuid())
+  email                        String               @unique
+  name                         String?
+  image                        String?
+  provider                     String
+  providerAccountId            String               @unique
+  providerEmailVerified        Boolean              @default(false)
+  passwordHash                 String?
+  securityPinHash              String?
+  securityPinFailedAttempts    Int                  @default(0)
+  securityPinLockedUntil       DateTime?
+  securityPinVersion           Int                  @default(0)
+  savedBillingAddressEncrypted String?
+  savedBillingAddressUpdatedAt DateTime?
+  createdAt                    DateTime             @default(now())
+  updatedAt                    DateTime             @updatedAt
+  profile                      TravelerProfile?
+  savedTravelers               SavedTraveler[]
+  bookings                     Booking[]
+  pushSubscriptions            PushSubscription[]
+  itineraryPlans               ItineraryPlan[]
+  passwordResetTokens          PasswordResetToken[]
+
+  @@index([email])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model TravelerProfile {
+  id                   String                  @id @default(cuid())
+  userId               String                  @unique
+  phone                String
+  homeCountryCode      String
+  customMetadataJson   String?
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+  user                 User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  favoriteDestinations FavoriteDestination[]
+  travelStyles         TravelStylePreference[]
+}
+
+model FavoriteDestination {
+  id             String          @id @default(cuid())
+  profileId      String
+  name           String
+  normalizedName String
+  profile        TravelerProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, normalizedName])
+  @@index([profileId])
+}
+
+model TravelStylePreference {
+  id        String          @id @default(cuid())
+  profileId String
+  style     String
+  profile   TravelerProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, style])
+  @@index([profileId])
+}
+
+model SavedTraveler {
+  id                     String   @id @default(cuid())
+  userId                 String
+  label                  String?
+  title                  String
+  givenName              String
+  familyName             String
+  gender                 String
+  dateOfBirth            String
+  nationality            String   @default("")
+  countryOfResidence     String   @default("")
+  email                  String
+  phone                  String
+  passportNumber         String   @default("")
+  passportExpiry         String   @default("")
+  passportIssuingCountry String   @default("")
+  knownTravelerNumber    String?
+  seatPreference         String   @default("no-preference")
+  baggagePreference      String   @default("no-preference")
+  loyaltyProgram         String?
+  loyaltyNumber          String?
+  isDefault              Boolean  @default(false)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Booking {
+  id                         String    @id @default(cuid())
+  userId                     String
+  orderId                    String    @unique
+  bookingReference           String
+  airline                    String?
+  route                      String?
+  departureDate              String?
+  departureTime              String?
+  arrivalTime                String?
+  departureAt                String?
+  arrivalAt                  String?
+  departureTimezone          String?
+  departureReminderSentAt    DateTime?
+  departureReminderClaimedAt DateTime?
+  passengerName              String?
+  passengersJson             String?
+  amount                     Float?
+  currency                   String    @default("USD")
+  documentsJson              String?
+  requirementsJson           String?
+  billingAddressJson         String?
+  servicesJson               String?
+  paymentProvider            String?
+  paymentReference           String?
+  paymentStatus              String?
+  createdAt                  DateTime  @default(now())
+  user                       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([departureDate])
+  @@index([departureDate, departureReminderSentAt])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model CheckoutPayment {
+  id               String   @id @default(cuid())
+  reference        String   @unique
+  provider         String   @default("stripe")
+  amount           Float
+  currency         String   @default("USD")
+  status           String   @default("pending")
+  stripeSessionId  String?  @unique
+  draftJson        String
+  orderId          String?
+  bookingReference String?
+  error            String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([status])
+}
+
+model ItineraryPlan {
+  id              String    @id @default(cuid())
+  userId          String
+  title           String
+  destination     String
+  startDate       String
+  endDate         String
+  preferencesJson String
+  planJson        String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}

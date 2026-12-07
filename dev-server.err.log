@@ -1,0 +1,62 @@
+(node:14748) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[next-auth][error][SIGNIN_OAUTH_ERROR] 
+https://next-auth.js.org/errors#signin_oauth_error connect EACCES 142.251.127.84:443 {
+  error: {
+    message: 'connect EACCES 142.251.127.84:443',
+    stack: 'Error: connect EACCES 142.251.127.84:443\n' +
+      '    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1645:16)\n' +
+      '    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)',
+    name: 'Error'
+  },
+  providerId: 'google',
+  message: 'connect EACCES 142.251.127.84:443'
+}
+[next-auth][error][SIGNIN_OAUTH_ERROR] 
+https://next-auth.js.org/errors#signin_oauth_error connect EACCES 142.251.127.84:443 {
+  error: {
+    message: 'connect EACCES 142.251.127.84:443',
+    stack: 'Error: connect EACCES 142.251.127.84:443\n' +
+      '    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1645:16)\n' +
+      '    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)',
+    name: 'Error'
+  },
+  providerId: 'google',
+  message: 'connect EACCES 142.251.127.84:443'
+}
+[next-auth][error][SIGNIN_OAUTH_ERROR] 
+https://next-auth.js.org/errors#signin_oauth_error connect EACCES 142.251.127.84:443 {
+  error: {
+    message: 'connect EACCES 142.251.127.84:443',
+    stack: 'Error: connect EACCES 142.251.127.84:443\n' +
+      '    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1645:16)\n' +
+      '    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)',
+    name: 'Error'
+  },
+  providerId: 'google',
+  message: 'connect EACCES 142.251.127.84:443'
+}
+[next-auth][error][SIGNIN_OAUTH_ERROR] 
+https://next-auth.js.org/errors#signin_oauth_error connect EACCES 142.251.127.84:443 {
+  error: {
+    message: 'connect EACCES 142.251.127.84:443',
+    stack: 'Error: connect EACCES 142.251.127.84:443\n' +
+      '    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1645:16)\n' +
+      '    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)',
+    name: 'Error'
+  },
+  providerId: 'google',
+  message: 'connect EACCES 142.251.127.84:443'
+}
+[next-auth][error][SIGNIN_OAUTH_ERROR] 
+https://next-auth.js.org/errors#signin_oauth_error connect EACCES 142.251.127.84:443 {
+  error: {
+    message: 'connect EACCES 142.251.127.84:443',
+    stack: 'Error: connect EACCES 142.251.127.84:443\n' +
+      '    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1645:16)\n' +
+      '    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)',
+    name: 'Error'
+  },
+  providerId: 'google',
+  message: 'connect EACCES 142.251.127.84:443'
+}

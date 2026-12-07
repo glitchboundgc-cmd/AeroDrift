@@ -1,0 +1,15 @@
+{
+	admin 127.0.0.1:2019
+}
+
+aeroteam.publicvm.com {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	reverse_proxy 127.0.0.1:3000
+}
