@@ -30,7 +30,7 @@ import { normalizeCountrySearch } from '../lib/destination-search';
 import { downloadTicketPdf } from '../lib/download-ticket-pdf';
 import { getTicketExpiryDate } from '../lib/ticket-validity';
 import type { BagAncillary, PassengerAncillaries } from '../lib/duffel-ancillaries';
-import type { Flight, FlightSearchMeta } from '../lib/flight-types';
+import type { Flight, FlightDateSuggestion, FlightSearchMeta } from '../lib/flight-types';
 import { getAreaCode } from '../lib/phone';
 import { COUNTRY_OPTIONS } from '../lib/profile-options';
 import { readDeviceTravelers, upsertDeviceTraveler } from '../lib/saved-travelers-client';
@@ -75,7 +75,22 @@ const lookupAirports = async (
       cache: 'no-store',
       signal,
     });
-    const result = await response.json() as AirportLookupResponse;
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.toLowerCase().includes('json')) {
+      return {
+        airports: [],
+        error: response.status === 404
+          ? 'Airport search API was not found (404). Confirm the latest app deployment is active.'
+          : `Airport search returned an invalid response (HTTP ${response.status}).`,
+      };
+    }
+
+    let result: AirportLookupResponse;
+    try {
+      result = await response.json() as AirportLookupResponse;
+    } catch {
+      return { airports: [], error: 'Airport search returned invalid JSON.' };
+    }
     if (!response.ok) {
       return { airports: [], error: result.error || 'Airport search failed.' };
     }
@@ -326,6 +341,8 @@ export default function AeroDrift() {
   const [locationStatus, setLocationStatus] = useState('Using international payment methods');
   const [travelerLocation, setTravelerLocation] = useState({ city: '', country: '', countryName: '' });
   const [availableFlights, setAvailableFlights] = useState<Flight[]>([]);
+  const [dateSuggestions, setDateSuggestions] = useState<FlightDateSuggestion[]>([]);
+  const [suggestionWarning, setSuggestionWarning] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [flightError, setFlightError] = useState('');
   const [searchError, setSearchError] = useState('');
@@ -744,17 +761,19 @@ export default function AeroDrift() {
     setFavorites((current) => current.includes(country) ? current.filter((item) => item !== country) : [...current, country]);
   };
 
-  const searchTrips = async () => {
+  const searchTrips = async (dateOverride?: string, windowOverride?: typeof departureWindow) => {
+    const searchDate = dateOverride ?? date;
+    const searchWindow = windowOverride ?? departureWindow;
     if (departureResolution.state === 'multiple-airports' && !selectedOriginAirport) {
       setSearchError('Choose a departure airport before searching.');
       return;
     }
-    if (!query.trim() || !date || travelers < 1 || !(selectedOrigin || originQuery || travelerLocation.country)) {
+    if (!query.trim() || !searchDate || travelers < 1 || !(selectedOrigin || originQuery || travelerLocation.country)) {
       setSearchError('Please fill in From, To, date, and travelers before searching.');
       return;
     }
     setSearchError('');
-    const selectedDate = new Date(`${date}T00:00:00`);
+    const selectedDate = new Date(`${searchDate}T00:00:00`);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     if (selectedDate < today) {
@@ -765,12 +784,19 @@ export default function AeroDrift() {
     if (isSearching) return;
     if (flightError) setFlightError('');
 
+    if (dateOverride) {
+      setDate(searchDate);
+      setDateInput(formatDateForInput(searchDate));
+    }
+    if (windowOverride) setDepartureWindow(windowOverride);
     setShowResults(true);
     setSelectedFlight(null);
     setShowCheckout(false);
     setFlightError('');
     setFlightSearchMeta(null);
     setAvailableFlights([]);
+    setDateSuggestions([]);
+    setSuggestionWarning('');
     setIsSearching(true);
     document.getElementById('destinations')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
@@ -783,9 +809,10 @@ export default function AeroDrift() {
           destination: selectedDestinationAirport?.iataCode || selectedCountry || query,
           destinationLabel: selectedDestinationAirport?.label || selectedCountry || query,
           destinationAirportCode: selectedDestinationAirport?.iataCode,
-          departureDate: date,
-          departureTimestamp: `${date}T00:00:00.000Z`,
-          departureWindow,
+          departureDate: searchDate,
+          departureTimestamp: `${searchDate}T00:00:00.000Z`,
+          departureTimezoneOffset: new Date().getTimezoneOffset(),
+          departureWindow: searchWindow,
           travelers,
           originQuery: selectedOriginAirport?.iataCode || selectedOrigin || originQuery || travelerLocation.city || travelerLocation.country,
           originLabel: selectedOriginAirport?.label || selectedOrigin || originQuery || travelerLocation.countryName || travelerLocation.country,
@@ -796,6 +823,11 @@ export default function AeroDrift() {
       if (!response.ok) throw new Error(result.error || 'Flight search failed.');
       setAvailableFlights(result.flights || []);
       setSelectedFlight(result.flights?.[0] || null);
+      const availableDateSuggestions: FlightDateSuggestion[] = Array.isArray(result.dateSuggestions)
+        ? result.dateSuggestions
+        : [];
+      setDateSuggestions(availableDateSuggestions);
+      setSuggestionWarning(typeof result.suggestionWarning === 'string' ? result.suggestionWarning : '');
       setFlightSearchMeta({
         provider: typeof result.provider === 'string' ? result.provider : 'duffel',
         liveMode: result.liveMode === true,
@@ -803,12 +835,16 @@ export default function AeroDrift() {
         destinationCode: typeof result.destinationCode === 'string' ? result.destinationCode : undefined,
       });
       if (!result.flights?.length) {
-        setFlightError(departureWindow === 'any'
-          ? 'No flights were found for those fields.'
-          : 'No flights matched that departure-time preference. Try another time window.');
+        setFlightError(availableDateSuggestions.length > 0
+          ? 'No flights matched that date and time. Review the nearby date and departure-time suggestions below.'
+          : searchWindow === 'any'
+            ? 'No flights were found for those fields.'
+            : 'No flights matched that departure-time preference. Try another time window.');
       }
     } catch (error) {
       setAvailableFlights([]);
+      setDateSuggestions([]);
+      setSuggestionWarning('');
       setFlightSearchMeta(null);
       setFlightError(error instanceof Error ? error.message : 'Flight search failed.');
     } finally {
@@ -1558,6 +1594,8 @@ export default function AeroDrift() {
           meta={flightSearchMeta}
           isSearching={isSearching}
           error={flightError}
+          dateSuggestions={dateSuggestions}
+          suggestionWarning={suggestionWarning}
           originCode={flightSearchMeta?.originCode || selectedOriginAirport?.iataCode}
           destinationCode={flightSearchMeta?.destinationCode || selectedDestinationAirport?.iataCode}
           originLabel={
@@ -1588,6 +1626,9 @@ export default function AeroDrift() {
           }}
           onRetry={() => {
             void searchTrips();
+          }}
+          onSearchSuggestedDate={(suggestedDate) => {
+            void searchTrips(suggestedDate, 'any');
           }}
         />
       ) : (
@@ -1776,7 +1817,15 @@ export default function AeroDrift() {
                         }}
                         className="field-control"
                       />
+                      <p className="mt-1 text-[10px] leading-4 text-muted">Choose today or any future date.</p>
                       {dateError && <p className="mt-2 text-xs font-medium text-danger">Incorrect date</p>}
+                      <button
+                        type="button"
+                        onClick={commitDateInput}
+                        className="btn-primary mt-3 w-full justify-center"
+                      >
+                        Use date
+                      </button>
                     </div>
                   )}
                 </div>
@@ -1845,7 +1894,7 @@ export default function AeroDrift() {
 
                 <button
                   type="button"
-                  onClick={searchTrips}
+                  onClick={() => { void searchTrips(); }}
                   disabled={isSearching}
                   className="btn-primary h-11 w-full lg:w-auto"
                 >

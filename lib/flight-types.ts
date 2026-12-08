@@ -11,7 +11,8 @@ export type Flight = {
   duration: string;
   price: number;
   currency: string;
-  seatsLeft: number;
+  availability?: "available";
+  offerExpiresAt?: string;
   stops?: number;
   originCode?: string;
   destinationCode?: string;
@@ -23,4 +24,10 @@ export type FlightSearchMeta = {
   liveMode: boolean;
   originCode?: string;
   destinationCode?: string;
+};
+
+export type FlightDateSuggestion = {
+  date: string;
+  flightCount: number;
+  departureTimes: string[];
 };

@@ -8,9 +8,9 @@ import {
   Search,
   ShieldCheck,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { filterAndSortFlights, type FlightSort, type FlightStopFilter } from "../../lib/flight-filtering";
-import type { Flight, FlightSearchMeta } from "../../lib/flight-types";
+import type { Flight, FlightDateSuggestion, FlightSearchMeta } from "../../lib/flight-types";
 import { PlaneLoader } from "../ui/plane-loader";
 
 type FlightResultsViewProps = {
@@ -18,6 +18,8 @@ type FlightResultsViewProps = {
   meta: FlightSearchMeta | null;
   isSearching: boolean;
   error: string;
+  dateSuggestions: FlightDateSuggestion[];
+  suggestionWarning?: string;
   originCode?: string;
   destinationCode?: string;
   originLabel: string;
@@ -30,6 +32,7 @@ type FlightResultsViewProps = {
   onContinue: () => void;
   onEditSearch: () => void;
   onRetry: () => void;
+  onSearchSuggestedDate: (date: string) => void;
 };
 
 const formatMoney = (amount: number, currency = "USD") => {
@@ -79,13 +82,13 @@ const isFlightSort = (value: string): value is FlightSort =>
 const isFlightStopFilter = (value: string): value is FlightStopFilter =>
   value === "any" || value === "nonstop" || value === "one-stop";
 
-const seatsLabel = (count: number) => (count === 1 ? "1 seat left" : `${count} seats left`);
-
 export function FlightResultsView({
   flights,
   meta,
   isSearching,
   error,
+  dateSuggestions,
+  suggestionWarning,
   originCode,
   destinationCode,
   originLabel,
@@ -98,9 +101,17 @@ export function FlightResultsView({
   onContinue,
   onEditSearch,
   onRetry,
+  onSearchSuggestedDate,
 }: FlightResultsViewProps) {
   const [sort, setSort] = useState<FlightSort>("recommended");
   const flightSetKey = flights.map((flight) => `${flight.id}:${flight.price}:${flight.currency}`).join("|");
+  const [currentTime, setCurrentTime] = useState(0);
+  useEffect(() => {
+    const updateCurrentTime = () => setCurrentTime(Date.now());
+    updateCurrentTime();
+    const timer = window.setInterval(updateCurrentTime, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [filterState, setFilterState] = useState({
     flightSetKey: "",
     maxPriceInput: "",
@@ -213,6 +224,41 @@ export function FlightResultsView({
           </div>
         )}
 
+        {dateSuggestions.length > 0 && (
+          <section aria-labelledby="nearby-flight-dates-title" className="mt-5 rounded-xl border border-line bg-paper p-4 sm:p-5">
+            <p className="eyebrow">Live availability</p>
+            <h2 id="nearby-flight-dates-title" className="mt-1 font-display text-xl font-bold tracking-[-0.04em] text-ink">
+              Suggested dates and departure times
+            </h2>
+            <p className="mt-1 max-w-2xl text-xs leading-5 text-muted">
+              No matching fare was found for the selected date and time. Duffel found options on these dates. Choose one to search all departure times for that day.
+            </p>
+            {suggestionWarning && <p role="status" className="mt-2 text-xs text-muted">{suggestionWarning}</p>}
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {dateSuggestions.map((suggestion) => (
+                <div key={suggestion.date} className="rounded-lg border border-line bg-surface p-3">
+                  <p className="text-sm font-bold text-ink">{formatDateOnly(suggestion.date)}</p>
+                  <p className="mt-1 text-[11px] text-muted">
+                    {suggestion.flightCount} {suggestion.flightCount === 1 ? "flight" : "flights"} found
+                  </p>
+                  {suggestion.departureTimes.length > 0 && (
+                    <p className="mt-2 font-mono text-xs text-forest">
+                      Departures: {suggestion.departureTimes.join(", ")}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onSearchSuggestedDate(suggestion.date)}
+                    className="btn-secondary mt-3 w-full justify-center"
+                  >
+                    Search this date
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
           <section aria-labelledby="fare-list-title">
             <div className="flex flex-wrap items-end justify-between gap-3">
@@ -227,6 +273,11 @@ export function FlightResultsView({
                 {providerLabel} · {modeLabel}
               </span>
             </div>
+            {!isSearching && flights.length > 0 && (
+              <p className="mt-2 text-[11px] leading-5 text-muted">
+                Available means Duffel returned an offer in this search. It is not a seat count, and price or availability can change before booking.
+              </p>
+            )}
 
             {isSearching ? (
               <div aria-busy="true" aria-live="polite" className="mt-4 divide-y divide-line border-y border-line">
@@ -240,7 +291,7 @@ export function FlightResultsView({
                 ))}
                 <div className="flex flex-col items-center justify-center gap-2 py-4 text-xs text-muted">
                   <PlaneLoader size={64} decorative />
-                  <span>Searching Duffel for current fares…</span>
+                  <span>Checking Duffel fares and nearby dates…</span>
                 </div>
               </div>
             ) : flights.length > 0 ? (
@@ -339,7 +390,16 @@ export function FlightResultsView({
                           {formatMoney(flight.price, flight.currency || "USD")}
                         </span>
                         <span className="mt-0.5 block text-[10px] text-muted">
-                          {flight.seatsLeft > 0 ? seatsLabel(flight.seatsLeft) : "Seats unavailable"}
+                          {flight.availability === "available" ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#e8f2eb] px-2 py-0.5 font-semibold text-forest">
+                              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-success" />
+                              {flight.offerExpiresAt && currentTime > 0 && Date.parse(flight.offerExpiresAt) <= currentTime
+                                ? "Recheck availability"
+                                : "Available"}
+                            </span>
+                          ) : (
+                            "Availability not confirmed"
+                          )}
                         </span>
                       </span>
 
@@ -373,7 +433,7 @@ export function FlightResultsView({
                 <div>
                   <p className="text-sm font-bold text-ink">No fares found for those fields</p>
                   <p className="mt-1 max-w-md text-xs leading-5 text-muted">
-                    Try another date, airport, or traveler count. Duffel only returns fares with available seats.
+                    Duffel returned no bookable fares for this exact search. That does not confirm that a scheduled flight is sold out; try another date, airport, or traveler count.
                   </p>
                 </div>
                 <button type="button" onClick={onEditSearch} className="btn-secondary mt-1">

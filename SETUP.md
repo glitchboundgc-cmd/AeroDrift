@@ -23,7 +23,7 @@ This is the single checklist for what is running, what is blocked, and what stil
 | Stripe test webhook secret | Legacy `STRIPE_WEBHOOK_SECRET` is present; confirm it is a test-mode endpoint secret |
 | Stripe live account | Live checkout remains disabled until account, key, webhook, and production checks pass |
 | Resend email | Working to the account owner's address |
-| Database | Local SQLite at `prisma/dev.db` |
+| Database | PostgreSQL schema and baseline migration are prepared; create/configure Neon and apply migrations before production use. Existing SQLite file and migrations are retained; no data transfer has occurred. |
 | Build, typecheck, lint | Pass |
 
 Public test at the time of writing:
@@ -290,7 +290,7 @@ Use NSSM or Task Scheduler with “Run whether user is logged on or not.”
 
 - Stripe, Resend, Duffel, PayPal, and Google credentials were exposed in chat. Rotate every exposed secret before using live payments.
 - `.env.local` is covered by `.env*` in `.gitignore`.
-- SQLite is a single local file. Back up `prisma/dev.db`; a disk failure or machine loss loses all bookings.
+- Production account data uses hosted PostgreSQL. Never use a local `file:` database URL on Netlify.
 - Password reset does not revoke existing JWT sessions.
 
 ## 4. Commands
@@ -311,9 +311,10 @@ curl.exe -k -s -o NUL -w "%{http_code}`n" https://aeroteam.publicvm.com/
 ## 5. Environment template
 
 ```env
-DATABASE_URL=file:./dev.db
-# Production target. Currently the temporary quick-tunnel URL.
-NEXTAUTH_URL=https://aeroteam.publicvm.com
+DATABASE_URL=postgresql://USER:PASSWORD@HOST-pooler/DB?sslmode=require&pgbouncer=true
+DIRECT_URL=postgresql://USER:PASSWORD@HOST/DB?sslmode=require
+# Production target.
+NEXTAUTH_URL=https://aerodrift-test.netlify.app
 NEXTAUTH_SECRET=...
 DUFFEL_ACCESS_TOKEN=...
 PAYPAL_CLIENT_ID=...
@@ -353,7 +354,8 @@ Details and setup steps are in section 3.1.
 
 ### Hosting alternatives
 
-- **Vercel**: easiest Next.js deployment, but SQLite files are not persistent. You would need Turso, Neon, Postgres, or another hosted database and a Prisma migration. Do not treat it as a drop-in replacement for the local SQLite setup.
+- **Netlify**: not yet connected to a live Neon database. Set `DATABASE_URL` to Neon's pooled URL and `DIRECT_URL` to its direct URL; both must be available to Builds and Functions. The production build command should apply migrations before building. Keep Deploy Previews on a separate database branch.
+- The previous SQLite migration history is retained in `prisma/migrations-sqlite-archive/`; the PostgreSQL baseline does not import rows from the local SQLite database.
 - **Current Windows PC + Caddy**: not viable for direct inbound hosting on this CGNAT connection. Use a tunnel or a VPS instead.
 
 ### Payment alternatives

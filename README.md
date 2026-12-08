@@ -39,6 +39,8 @@ DUFFEL_ACCESS_TOKEN=your_duffel_token
 
 Every search uses the departure airport chosen in the form, or the airport detected from the traveler's location. There is no server-side origin fallback; if no departure airport resolves, the search asks the traveler to choose one. Results use the actual IATA route returned by Duffel, not a display label. Keep `.env.local` private and restart the development server after changing it.
 
+The departure date accepts today in the traveler's local timezone and any valid future date; past dates are rejected. If Duffel returns no fare for the selected date and time preference, AeroDrift checks the following seven dates and displays actual available departure dates and times as suggestions. Selecting a suggestion runs a fresh search for that date with any departure time. Nearby-date checks can issue up to seven additional Duffel offer requests. Each returned fare is marked available based on Duffel returning a current offer; the offer may expire or sell before booking. Duffel's search API does not return explicit sold-out flight records, so an empty result is shown as no fares available rather than claiming a specific flight is sold out.
+
 Airport suggestions come from Duffel's place API and are filtered by a matching city's IATA country code to avoid unrelated same-name airports. Destination cards load travel summaries from Wikivoyage (with Wikipedia fallback) and freely licensed photos from Wikimedia Commons when cards approach the viewport. Photo credits and license links are shown on each card; unavailable photos fall back to the local placeholder. Flight results include stop counts, maximum-fare and stop filters, and sorting by provider recommendation, price, or duration.
 
 ## Itinerary planner and API
@@ -82,7 +84,7 @@ http://127.0.0.1:3000/api/auth/callback/google
 
 Add the URI matching the exact address used to open the app (`localhost` or `127.0.0.1`). For tunnel testing, add that tunnel's HTTPS callback URI too. Do not set `NEXTAUTH_URL` for local development; the app derives the callback origin from the request host. For production, set `NEXTAUTH_URL` to the public HTTPS origin and add its `/api/auth/callback/google` URI in Google Cloud Console.
 
-The app uses JWT sessions for authentication and stores the app-owned traveler profile separately in SQLite through Prisma. Both sign-in methods resolve to the same account by email; the profile setup screen stores phone, home country, favorite destinations, and travel styles in the local database.
+The app uses JWT sessions for authentication and stores the app-owned traveler profile in PostgreSQL through Prisma. Both sign-in methods resolve to the same account by email; the profile setup screen stores phone, home country, favorite destinations, and travel styles in the database.
 
 Email/password accounts can reset a password through a one-time token. Google still verifies its own email addresses; the Google identity is only required when signing in with Google.
 
@@ -120,7 +122,7 @@ The `/api/cron/flight-reminders` endpoint is bearer-token protected. `vercel.jso
 
 The web app is PWA-installable from supported browsers when served on HTTPS (localhost also works for local testing). The `/download` page explains the PC-first install flow. The PWA uses the existing push service worker and does not cache authenticated, booking, or payment responses for offline use.
 
-The PWA is not a Windows `.exe` or an Android/iOS native package. A Windows test installer requires a stable deployed HTTPS app/backend origin and a verified packaging and update flow. Do not bundle provider credentials or the SQLite database into a desktop installer. Windows automatic updates and native mobile packages are planned, not implemented. Keep Stripe in test mode and live-payment flags disabled while these releases are being prepared.
+The PWA is not a Windows `.exe` or an Android/iOS native package. A Windows test installer requires a stable deployed HTTPS app/backend origin and a verified packaging and update flow. Do not bundle provider credentials or database data into a desktop installer. Windows automatic updates and native mobile packages are planned, not implemented. Keep Stripe in test mode and live-payment flags disabled while these releases are being prepared.
 
 ## Seats, baggage, and payment
 
@@ -167,16 +169,29 @@ EMAIL_REPLY_TO=
 
 With no provider configured, development returns the link to the page and logs it, but production only logs a delivery failure. Resetting a password does not revoke existing JWT sessions.
 
-For the first local database setup, apply the committed migration (do not create a new one):
+For the first database setup, apply the committed PostgreSQL migrations:
 
 ```bash
 npx prisma generate
-npx prisma migrate deploy
+npm run db:deploy
 ```
 
-Use `npx prisma migrate dev --name <change>` only when you change `prisma/schema.prisma`. To check the database connection and schema state, run `npx prisma migrate status`; it should report that the database schema is up to date.
+Use `npx prisma migrate dev --name <change>` only when you change `prisma/schema.prisma`. To check the database connection and schema state, run `npm run db:status`; it should report that the database schema is up to date.
 
-The database URL is `file:./dev.db` by default through `.env.local`. Do not commit `.env.local` or `dev.db`.
+## Database deployment
+
+Account profiles, saved travelers, bookings, password-reset tokens, and itineraries use PostgreSQL. Local development and Netlify must connect to a PostgreSQL database; the existing SQLite file and archived migrations are retained but are no longer used by the app.
+
+Create a PostgreSQL database in Neon and configure these Netlify environment variables for the Production context:
+
+- `DATABASE_URL`: Neon pooled connection string for application requests.
+- `DIRECT_URL`: Neon direct (unpooled) connection string for Prisma migrations.
+
+Both URLs contain credentials and must be server-side secrets available to **Builds** and **Functions**. Do not use a `file:` URL. To apply migrations on a production deploy, set the Netlify production build command to `npm run db:deploy && npm run build`. Configure a separate Neon branch/database for Deploy Previews; do not run production migrations against preview databases. Update local `.env.local` with a Neon development branch before running the app locally.
+
+The existing SQLite migration history is archived at `prisma/migrations-sqlite-archive/` for reference. A new PostgreSQL database is initialized by the PostgreSQL baseline migration. This does not automatically copy rows from the local SQLite database or any earlier deployment; export and migrate existing user data separately before relying on it.
+
+Do not commit `.env.local`, database URLs, or database files.
 
 ### Vercel deployment
 
