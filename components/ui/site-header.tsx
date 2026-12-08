@@ -8,18 +8,18 @@ import { createPortal } from "react-dom";
 import { NotificationBell } from "./notification-bell";
 
 type SiteHeaderProps = {
-  active?: "search" | "results" | "itineraries" | "bookings" | "account" | "download";
+  active?: "home" | "search" | "results" | "itineraries" | "bookings" | "account" | "download";
 };
 
 const navItems = [
-  { id: "search", href: "/#flight-search", label: "Search flights" },
+  { id: "home", href: "/", label: "Home" },
   { id: "destinations", href: "/#destinations", label: "Destinations" },
   { id: "itineraries", href: "/itineraries", label: "Plan a trip" },
   { id: "download", href: "/download", label: "Download" },
   { id: "bookings", href: "/Account/bookings", label: "Bookings" },
 ] as const;
 
-export function SiteHeader({ active = "search" }: SiteHeaderProps) {
+export function SiteHeader({ active = "home" }: SiteHeaderProps) {
   const { status } = useSession();
   const [menuOpen, setMenuOpen] = useState(false);
   const [portalReady, setPortalReady] = useState(false);
@@ -49,7 +49,11 @@ export function SiteHeader({ active = "search" }: SiteHeaderProps) {
     };
   }, [menuOpen]);
 
-  const activeId = active === "results" ? "search" : active === "account" ? "bookings" : active;
+  const activeId = active === "search" || active === "results"
+    ? "home"
+    : active === "account"
+      ? "bookings"
+      : active;
 
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-canvas/95 backdrop-blur">

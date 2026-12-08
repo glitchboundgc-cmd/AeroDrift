@@ -5,9 +5,10 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { AccountIdentity, AccountSetupResponse, TravelerProfileValues } from "../../lib/account-profile";
 import { normalizePhone } from "../../lib/account-profile";
-import { COUNTRY_OPTIONS, TRAVEL_STYLES, type TravelStyle } from "../../lib/profile-options";
+import { TRAVEL_STYLES, type TravelStyle } from "../../lib/profile-options";
 import { DestinationCombobox } from "./destination-combobox";
 import { PlaneLoader } from "../ui/plane-loader";
+import { SearchableCountrySelect } from "../ui/searchable-country-select";
 import { ErrorSummary } from "./error-summary";
 import { FieldLabel } from "./field-label";
 import { InlineFieldError } from "./inline-field-error";
@@ -153,17 +154,15 @@ export function AccountSetupForm({ identity, initialValues, callbackUrl, loadNot
             <div className="grid gap-5 sm:grid-cols-[1.1fr_1fr]">
               <div>
                 <FieldLabel htmlFor="homeCountryCode">Home country</FieldLabel>
-                <select
+                <SearchableCountrySelect
                   id="homeCountryCode"
+                  label="Home country"
                   value={values.homeCountryCode}
-                  onChange={(event) => updateValues({ homeCountryCode: event.target.value })}
-                  aria-invalid={Boolean(errors.homeCountryCode)}
-                  aria-describedby={errors.homeCountryCode ? "homeCountryCode-error" : undefined}
+                  onChange={(homeCountryCode) => updateValues({ homeCountryCode })}
+                  error={errors.homeCountryCode}
+                  ariaDescribedBy={errors.homeCountryCode ? "homeCountryCode-error" : undefined}
                   className={`min-h-12 w-full rounded-xl border bg-white px-3 text-sm text-[#1d2928] outline-none transition focus:border-[#377d62] focus:ring-2 focus:ring-[#377d62]/25 ${errors.homeCountryCode ? "border-red-400" : "border-[#c8d4ca]"}`}
-                >
-                  <option value="">Choose a country</option>
-                  {COUNTRY_OPTIONS.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
-                </select>
+                />
                 <InlineFieldError id="homeCountryCode-error" message={errors.homeCountryCode} />
               </div>
               <div>

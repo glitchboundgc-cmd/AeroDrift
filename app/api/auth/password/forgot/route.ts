@@ -25,15 +25,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
   }
 
-  // Always return the same shape so the endpoint does not confirm whether an
-  // account exists. In development the reset link is returned for local testing.
+  // In production, always return the same response so account existence is not disclosed.
+  // A verified email link can also be used to add a password to a Google-created account.
   try {
     const user = await prisma.user.findUnique({
       where: { email },
-      select: { id: true, passwordHash: true },
+      select: { id: true },
     });
 
-    if (user?.passwordHash) {
+    if (user) {
       await prisma.passwordResetToken.deleteMany({ where: { userId: user.id } });
       const { token, tokenHash } = createPasswordResetToken();
       await prisma.passwordResetToken.create({

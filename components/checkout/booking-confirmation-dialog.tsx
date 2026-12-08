@@ -18,6 +18,7 @@ export type ConfirmationDetails = {
   documentsAvailable: boolean;
   officialDocumentUrl: string;
   paymentProvider?: string;
+  destinationCountry?: string;
   passengers?: { title?: string; given_name: string; family_name: string; email?: string }[];
   amount?: number;
   currency?: string;
@@ -92,6 +93,13 @@ export function BookingConfirmationDialog({
     setLastConfirmation(nextConfirmation);
   }
   const confirmation = nextConfirmation ?? lastConfirmation;
+  const itineraryHref = confirmation?.destinationCountry && confirmation.departureDate
+    ? `/itineraries?${new URLSearchParams({
+        destination: confirmation.destinationCountry,
+        startDate: confirmation.departureDate,
+        days: "10",
+      }).toString()}#itinerary-builder`
+    : null;
 
   useEffect(() => {
     if (!open) return;
@@ -269,6 +277,12 @@ export function BookingConfirmationDialog({
                 View booking
                 <ArrowRight aria-hidden="true" size={14} />
               </Link>
+              {itineraryHref && (
+                <Link href={itineraryHref} className="btn-primary w-full">
+                  Plan your itinerary
+                  <ArrowRight aria-hidden="true" size={14} />
+                </Link>
+              )}
               <button type="button" onClick={onClose} className="btn-quiet w-full justify-center text-xs">
                 Book another trip
               </button>

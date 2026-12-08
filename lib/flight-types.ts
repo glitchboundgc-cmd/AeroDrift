@@ -16,6 +16,7 @@ export type Flight = {
   stops?: number;
   originCode?: string;
   destinationCode?: string;
+  destinationCountry?: string;
   liveMode?: boolean;
 };
 

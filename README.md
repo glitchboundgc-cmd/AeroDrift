@@ -45,12 +45,13 @@ Airport suggestions come from Duffel's place API and are filtered by a matching 
 
 ## Itinerary planner and API
 
-Visit `/itineraries` to browse trip inspiration, search for a city or country, preview its scenery, and see trip details update as you fill in the form. Each trip day can include up to two searchable Foursquare locations with user-selected local visit times (up to 14 scheduled locations per trip). Foursquare search results reflect its index and are not guaranteed to include every landmark or business; opening hours and travel times are not verified. OpenAI runs once when the user submits the completed form. The authenticated itinerary API uses the OpenAI Responses API to create a dated activity schedule and Foursquare Places API to return separate live venue suggestions. Destination search uses Photon with OpenStreetMap data; scenery previews use Wikimedia Commons images with source and license attribution. Foursquare place details are not sent to the LLM or stored with saved plans; only Foursquare place IDs and chosen times are stored, and place details are fetched live when the plan is generated or opened. Responses identify Foursquare as the required visual attribution.
+Visit `/itineraries` to browse trip inspiration, search for a city or country, preview its scenery, and see trip details update as you fill in the form. Choose a trip length from 1–14 days; the end date updates from the selected start date. After booking a flight, use “Plan your itinerary” to open the planner with the booked departure date and destination country prefilled. Each trip day can include up to two searchable Foursquare locations with user-selected local visit times (up to 14 scheduled locations per trip). Foursquare search results reflect its index and are not guaranteed to include every landmark or business; opening hours and travel times are not verified. Groq runs once when the user submits the completed form. The authenticated itinerary API uses Groq's Chat Completions API with the `llama-3.3-70b-versatile` model to create a dated activity schedule and Foursquare Places API to return separate live venue suggestions. Destination search uses Photon with OpenStreetMap data; scenery previews use Wikimedia Commons images with source and license attribution. Foursquare place details are not sent to the LLM or stored with saved plans; only Foursquare place IDs and chosen times are stored, and place details are fetched live when the plan is generated or opened. Responses identify Foursquare as the required visual attribution.
 
-Put your keys after the equals signs in `.env.local` (replace the sample text below). Create a Foursquare service API key in the [developer console](https://foursquare.com/developers/signup); the itinerary backend uses the [Places Search endpoint](https://docs.foursquare.com/fsq-developers-places/reference/place-search.md) with API version `2025-06-17`. `OPENAI_ITINERARY_MODEL` defaults to `gpt-4.1-mini`. These keys are server-only. `GOOGLE_MAPS_API_KEY` remains optional for the app's unrelated GPS reverse-geocoding endpoint; itinerary venue searches use Foursquare only. Signed-in users can generate up to five plans in a rolling 24-hour period; plans are saved to their account.
+Put your keys after the equals signs in `.env.local` (replace the sample text below). Create a Groq API key in the [Groq Console](https://console.groq.com/keys); `GROQ_ITINERARY_MODEL` defaults to `llama-3.3-70b-versatile` and uses JSON-object output validated by the server before saving. Create a Foursquare service API key in the [developer console](https://foursquare.com/developers/signup); the itinerary backend uses the [Places Search endpoint](https://docs.foursquare.com/fsq-developers-places/reference/place-search.md) with API version `2025-06-17`. These keys are server-only. `GOOGLE_MAPS_API_KEY` remains optional for the app's unrelated GPS reverse-geocoding endpoint; itinerary venue searches use Foursquare only. Signed-in users can generate up to five plans in a rolling 24-hour period; plans are saved to their account.
 
 ```env
-OPENAI_API_KEY=your_openai_api_key_here
+GROQ_API_KEY=your_groq_api_key_here
+GROQ_ITINERARY_MODEL=llama-3.3-70b-versatile
 FOURSQUARE_API_KEY=your_foursquare_api_key_here
 ```
 
@@ -61,7 +62,7 @@ FOURSQUARE_API_KEY=your_foursquare_api_key_here
 - `GET /api/itineraries/:id` — retrieve a saved plan and current Places suggestions.
 - `DELETE /api/itineraries/:id` — delete one of the signed-in user's plans.
 
-Trips are limited to 14 days. Provider and configuration failures are returned explicitly; OpenAI quota exhaustion is reported separately from a temporary rate limit. When Foursquare Places is unavailable, the generated plan is still saved and the response includes a warning. Foursquare permits no caching of non-ID place attributes for Pay as You Go and Sandbox accounts; the backend fetches suggestions on demand and does not persist them. The current Foursquare starter tier includes 500 Places Pro calls per month; see [Foursquare's usage guidelines](https://docs.foursquare.com/fsq-developers-places/reference/usage-guidelines.md) and account limits before production rollout. Deleting a plan clears its content immediately; a content-free generation marker is retained for up to 24 hours to enforce the per-account limit.
+Trips are limited to 14 days. Provider and configuration failures are returned explicitly; Groq authentication and rate/usage-limit failures are reported without saving an incomplete plan. When Foursquare Places is unavailable, the generated plan is still saved and the response includes a warning. Foursquare permits no caching of non-ID place attributes for Pay as You Go and Sandbox accounts; the backend fetches suggestions on demand and does not persist them. The current Foursquare starter tier includes 500 Places Pro calls per month; see [Foursquare's usage guidelines](https://docs.foursquare.com/fsq-developers-places/reference/usage-guidelines.md) and account limits before production rollout. Deleting a plan clears its content immediately; a content-free generation marker is retained for up to 24 hours to enforce the per-account limit.
 
 ## Authentication setup
 
@@ -92,7 +93,7 @@ Email/password accounts can reset a password through a one-time token. Google st
 
 Sign-in and account creation are separate routes, with email/password and Google available:
 
-- `/Login` — sign in with email and password, or Google. Unknown emails are routed to sign-up.
+- `/Login` — sign in with email and password, or Google. Unknown emails are routed to sign-up. If an existing Google account has no password, email/password sign-in routes to a one-time email verification link to add one without creating a duplicate account.
 - `/Signup` — create an email/password account, or continue with Google.
 - `/Account` — overview with the next booking and recent records.
 - `/Account/travelers` — saved travelers used to autofill bookings.
@@ -156,7 +157,7 @@ PayPal uses the sandbox redirect flow. Flutterwave, Paystack, Razorpay, PayU, Kl
 
 ## Password reset and email
 
-`/Forgot-password` emails a one-time reset token that expires after 30 minutes. `/Reset-password` confirms the new password, updates its hash, consumes the token, and signs the user in automatically. Configure Resend or SendGrid to deliver the link:
+`/Forgot-password` emails a one-time token that expires after 30 minutes to reset an existing password or add one to a Google-created account. `/Reset-password` confirms the new password, updates the same user record, consumes the token, and signs the user in automatically, keeping saved travelers and bookings attached. Configure Resend or SendGrid to deliver the link:
 
 ```env
 EMAIL_PROVIDER=resend
@@ -207,8 +208,8 @@ STRIPE_WEBHOOK_SECRET_LIVE=whsec_...
 RESEND_API_KEY=re_...
 RESET_EMAIL_FROM="AeroDrift <no-reply@yourdomain.com>"
 GOOGLE_MAPS_API_KEY=
-OPENAI_API_KEY=
-OPENAI_ITINERARY_MODEL=gpt-4.1-mini
+GROQ_API_KEY=
+GROQ_ITINERARY_MODEL=llama-3.3-70b-versatile
 FOURSQUARE_API_KEY=
 NEXT_PUBLIC_VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=

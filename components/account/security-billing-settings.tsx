@@ -2,7 +2,7 @@
 
 import { Download, LockKeyhole, LockKeyholeOpen, Save, ShieldCheck, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { COUNTRY_OPTIONS } from "../../lib/profile-options";
+import { SearchableCountrySelect } from "../ui/searchable-country-select";
 
 type BillingAddress = {
   line1: string;
@@ -319,12 +319,16 @@ export function SecurityBillingSettings({ initialPinConfigured }: { initialPinCo
                 <span className="text-xs font-bold text-ink">Postal code</span>
                 <input value={billing.postalCode} onChange={(event) => setBilling({ ...billing, postalCode: event.target.value })} autoComplete="postal-code" maxLength={24} required className={inputClass} />
               </label>
-              <label className="block">
+              <label htmlFor="security-billing-country" className="block">
                 <span className="text-xs font-bold text-ink">Country</span>
-                <select value={billing.country} onChange={(event) => setBilling({ ...billing, country: event.target.value })} autoComplete="country" required className={inputClass}>
-                  <option value="">Choose a country</option>
-                  {COUNTRY_OPTIONS.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
-                </select>
+                <SearchableCountrySelect
+                  id="security-billing-country"
+                  label="Billing country"
+                  value={billing.country}
+                  onChange={(country) => setBilling({ ...billing, country })}
+                  required
+                  className={inputClass}
+                />
               </label>
               <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
                 <button type="submit" disabled={billingBusy} className="btn-primary min-h-11 disabled:cursor-not-allowed disabled:opacity-50">

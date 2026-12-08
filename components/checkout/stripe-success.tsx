@@ -30,7 +30,13 @@ type ConfirmedBooking = {
   bookingReference: string;
   alreadyCompleted: boolean;
   documents: Array<{ url?: string; download_url?: string }>;
-  flight: { airline?: string; route?: string; departure?: string; arrival?: string } | null;
+  flight: {
+    airline?: string;
+    route?: string;
+    departure?: string;
+    arrival?: string;
+    destinationCountry?: string;
+  } | null;
   departureDate: string | null;
   amount: number;
   currency: string;
@@ -73,6 +79,13 @@ export function StripeSuccess({ sessionId }: { sessionId: string }) {
   const [attempt, setAttempt] = useState(0);
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState("");
+  const itineraryHref = booking?.flight?.destinationCountry && booking.departureDate
+    ? `/itineraries?${new URLSearchParams({
+        destination: booking.flight.destinationCountry,
+        startDate: booking.departureDate,
+        days: "10",
+      }).toString()}#itinerary-builder`
+    : null;
 
   useEffect(() => {
     if (!sessionId) return;
@@ -326,6 +339,12 @@ export function StripeSuccess({ sessionId }: { sessionId: string }) {
                     View booking
                     <ArrowRight aria-hidden="true" size={14} />
                   </Link>
+                  {itineraryHref && (
+                    <Link href={itineraryHref} className="btn-primary w-full">
+                      Plan your itinerary
+                      <ArrowRight aria-hidden="true" size={14} />
+                    </Link>
+                  )}
                 </div>
 
                 <p className="mt-4 flex items-start gap-1.5 text-[10px] leading-4 text-muted">

@@ -125,6 +125,16 @@ function defaultStartDate() {
   return isoDateString(date);
 }
 
+function isDateInput(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function normalizeDayCount(value: number) {
+  return Number.isInteger(value) && value >= 1 && value <= 14 ? value : 10;
+}
+
 function findCuratedJourney(destination: string) {
   const normalizedDestination = destination.toLowerCase();
   return curatedJourneys.find((journey) => normalizedDestination.includes(journey.destination.toLowerCase()));
@@ -150,17 +160,30 @@ function tripDayCount(startDate: string, endDate: string) {
   return Math.floor((end - start) / 86_400_000) + 1;
 }
 
-export function ItineraryPlannerPage() {
+export function ItineraryPlannerPage({
+  initialDestination = "",
+  initialStartDate = "",
+  initialDayCount = 10,
+}: {
+  initialDestination?: string;
+  initialStartDate?: string;
+  initialDayCount?: number;
+}) {
   const { status } = useSession();
-  const [destination, setDestination] = useState("");
+  const [destination, setDestination] = useState(initialDestination);
   const [destinationOptions, setDestinationOptions] = useState<DestinationOption[]>([]);
   const [destinationPhoto, setDestinationPhoto] = useState<DestinationPhoto | null>(null);
   const [isDestinationSearching, setIsDestinationSearching] = useState(false);
   const [destinationSearchError, setDestinationSearchError] = useState("");
   const [isDestinationMenuOpen, setIsDestinationMenuOpen] = useState(false);
   const [activeDestinationIndex, setActiveDestinationIndex] = useState(-1);
-  const [startDate, setStartDate] = useState(defaultStartDate);
-  const [endDate, setEndDate] = useState(() => addDays(defaultStartDate(), 9));
+  const [startDate, setStartDate] = useState(() => (
+    isDateInput(initialStartDate) ? initialStartDate : defaultStartDate()
+  ));
+  const [endDate, setEndDate] = useState(() => {
+    const tripStartDate = isDateInput(initialStartDate) ? initialStartDate : defaultStartDate();
+    return addDays(tripStartDate, normalizeDayCount(initialDayCount) - 1);
+  });
   const [partySize, setPartySize] = useState(2);
   const [pace, setPace] = useState<ItineraryPreferences["pace"]>("balanced");
   const [budgetLevel, setBudgetLevel] = useState<ItineraryPreferences["budgetLevel"]>("moderate");
@@ -710,6 +733,31 @@ export function ItineraryPlannerPage() {
             </label>
 
             <label>
+              <span className="mb-1.5 block text-xs font-bold text-ink">Trip length</span>
+              <select
+                className="field-control"
+                value={plannedDayCount}
+                disabled={!startDate}
+                onChange={(event) => {
+                  const dayCount = Number(event.target.value);
+                  if (!Number.isInteger(dayCount) || dayCount < 1 || dayCount > 14 || !startDate) return;
+                  setError("");
+                  setEndDate(addDays(startDate, dayCount - 1));
+                }}
+              >
+                {Array.from({ length: 14 }, (_, index) => {
+                  const dayCount = index + 1;
+                  return (
+                    <option key={dayCount} value={dayCount}>
+                      {dayCount} {dayCount === 1 ? "day" : "days"}
+                    </option>
+                  );
+                })}
+              </select>
+              <span className="mt-1 block text-[11px] text-muted">Changing this updates the end date.</span>
+            </label>
+
+            <label>
               <span className="mb-1.5 block text-xs font-bold text-ink">Travelers</span>
               <span className="relative block">
                 <Users aria-hidden="true" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
@@ -856,7 +904,7 @@ export function ItineraryPlannerPage() {
                   </p>
                 )}
                 <p className="mt-3 border-t border-line pt-3 text-[11px] leading-5 text-muted">
-                  This preview updates as you fill in details. OpenAI creates one itinerary only when you press the button below.
+                  This preview updates as you fill in details. Groq creates one itinerary only when you press the button below.
                 </p>
                 {destinationSearchError && !isDestinationMenuOpen && (
                   <p role="status" className="mt-2 text-[11px] leading-4 text-muted">{destinationSearchError}</p>

@@ -3,8 +3,8 @@
 import { ArrowRight, Check, CheckCircle2, CreditCard, Pencil, ShieldCheck, X } from "lucide-react";
 import type { BagAncillary, PassengerAncillaries } from "../../lib/duffel-ancillaries";
 import type { Flight } from "../../lib/flight-types";
-import { COUNTRY_OPTIONS } from "../../lib/profile-options";
 import { usePresence } from "../ui/use-presence";
+import { SearchableCountrySelect } from "../ui/searchable-country-select";
 import { SeatAndBagSelector } from "../travel/seat-and-bag-selector";
 import { PlaneLoader } from "../ui/plane-loader";
 
@@ -118,6 +118,14 @@ export function CheckoutDialog({
   onEditPassengers,
 }: CheckoutDialogProps) {
   const presence = usePresence(open);
+  const billingAddressReady = Boolean(
+    billing.line1.trim()
+    && billing.city.trim()
+    && billing.postalCode.trim()
+    && /^[A-Z]{2}$/i.test(billing.country),
+  );
+  const paymentMethodReady = paymentMethods.some((method) => method.id === selectedPaymentMethod);
+  const canContinue = documentReady && billingAddressReady && paymentMethodReady && !isPaying;
 
   if (!presence.mounted) return null;
 
@@ -222,7 +230,7 @@ export function CheckoutDialog({
                 Billing address
               </h3>
               <p className="mt-1 text-xs leading-5 text-muted">
-                Used for payment billing. Card details are entered with the payment provider and are not stored by AeroDrift.
+                Use a real billing address. Card and wallet details are entered and validated by the payment provider; AeroDrift never stores them.
               </p>
 
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -233,6 +241,7 @@ export function CheckoutDialog({
                     onChange={(event) => onBillingChange({ ...billing, line1: event.target.value })}
                     className={fieldClass}
                     autoComplete="address-line1"
+                    required
                   />
                 </label>
                 <label className="block sm:col-span-2">
@@ -253,6 +262,7 @@ export function CheckoutDialog({
                     onChange={(event) => onBillingChange({ ...billing, city: event.target.value })}
                     className={fieldClass}
                     autoComplete="address-level2"
+                    required
                   />
                 </label>
                 <label className="block">
@@ -262,21 +272,19 @@ export function CheckoutDialog({
                     onChange={(event) => onBillingChange({ ...billing, postalCode: event.target.value })}
                     className={fieldClass}
                     autoComplete="postal-code"
+                    required
                   />
                 </label>
-                <label className="block sm:col-span-2">
+                <label htmlFor="checkout-billing-country" className="block sm:col-span-2">
                   <span className="text-[11px] font-bold text-ink">Country</span>
-                  <select
+                  <SearchableCountrySelect
+                    id="checkout-billing-country"
+                    label="Billing country"
                     value={billing.country}
-                    onChange={(event) => onBillingChange({ ...billing, country: event.target.value })}
+                    onChange={(country) => onBillingChange({ ...billing, country })}
+                    required
                     className={fieldClass}
-                    autoComplete="country"
-                  >
-                    <option value="">Choose a country</option>
-                    {COUNTRY_OPTIONS.map((country) => (
-                      <option key={country.code} value={country.code}>{country.name}</option>
-                    ))}
-                  </select>
+                  />
                 </label>
               </div>
               {billingError && <p role="alert" className="mt-2 text-xs font-semibold text-danger">{billingError}</p>}
@@ -355,7 +363,7 @@ export function CheckoutDialog({
               </div>
               <p className="mt-3 flex items-start gap-2 rounded-lg border border-line bg-surface px-3 py-2.5 text-[10px] leading-4 text-muted">
                 <ShieldCheck aria-hidden="true" size={14} className="mt-0.5 shrink-0 text-forest" />
-                Live card checkout requires every traveler to verify their passport through Stripe Identity before payment. Test mode skips this gate.
+                Enter passport details exactly as shown on a valid, unexpired document. Form checks can catch missing or malformed details, but do not authenticate a passport. Live Stripe card checkout may also require Stripe Identity verification.
               </p>
             </div>
 
@@ -366,12 +374,22 @@ export function CheckoutDialog({
             )}
 
             <p className="mt-3 text-[10px] leading-4 text-muted">{paymentNotice}</p>
+            {!documentReady && (
+              <p role="alert" className="mt-3 rounded-lg border border-danger/25 bg-[#fbeeea] px-3 py-2 text-[11px] leading-4 text-danger">
+                Review traveler names, contact information, and passport details before continuing to payment.
+              </p>
+            )}
+            {!billingAddressReady && (
+              <p role="status" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-4 text-amber-900">
+                Complete the billing address, city, postal code, and country. Payment stays unavailable until these fields are valid.
+              </p>
+            )}
 
             <button
               type="button"
-              disabled={!selectedPaymentMethod || isPaying}
+              disabled={!canContinue}
               onClick={onContinue}
-              className="btn-primary mt-4 w-full"
+              className="btn-primary mt-4 w-full disabled:cursor-not-allowed disabled:opacity-50 disabled:grayscale"
             >
               {isPaying && <PlaneLoader size={22} decorative />}
               {actionLabel}

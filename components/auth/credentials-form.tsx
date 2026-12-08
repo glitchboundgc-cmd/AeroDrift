@@ -89,7 +89,7 @@ export function CredentialsForm({
         }
 
         if (!check.hasPassword) {
-          setError("This account uses Google sign-in. Continue with Google below.");
+          router.push(`/Forgot-password?email=${encodeURIComponent(normalizedEmail)}&mode=setup`);
           return;
         }
       } else {

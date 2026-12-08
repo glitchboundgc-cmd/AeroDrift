@@ -67,8 +67,8 @@ export async function POST(request: Request) {
 
   const validated = validateItineraryInput(body);
   if (!validated.ok) return privateJson({ error: validated.error }, 400);
-  if (!process.env.OPENAI_API_KEY) {
-    return privateJson({ error: "Itinerary generation is not configured. Add OPENAI_API_KEY on the server." }, 503);
+  if (!process.env.GROQ_API_KEY) {
+    return privateJson({ error: "Itinerary generation is not configured. Add GROQ_API_KEY on the server." }, 503);
   }
 
   try {
@@ -107,7 +107,7 @@ export async function POST(request: Request) {
       if (draftResult.reason instanceof ItineraryProviderError) {
         return privateJson({ error: draftResult.reason.message }, draftResult.reason.status);
       }
-      console.error("[itineraries] OpenAI plan generation failed.", draftResult.reason instanceof Error ? draftResult.reason.name : "unknown");
+      console.error("[itineraries] Groq plan generation failed.", draftResult.reason instanceof Error ? draftResult.reason.name : "unknown");
       return privateJson({ error: "The itinerary could not be generated. Please try again." }, 502);
     }
 

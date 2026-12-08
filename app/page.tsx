@@ -185,6 +185,7 @@ const buildBookingConfirmation = (order: OrderResponse, draft: BookingDraft): Bo
     documentsAvailable: documents.length > 0,
     officialDocumentUrl: document?.url || document?.download_url || '',
     paymentProvider: draft.paymentProvider || '',
+    destinationCountry: draft.flight?.destinationCountry || '',
     passengers: draft.passengers?.map((passenger) => ({
       title: passenger.title,
       given_name: passenger.given_name,
@@ -1211,6 +1212,14 @@ export default function AeroDrift() {
     + selectedBagEntries.reduce((sum, bag) => sum + bag.amount * bag.quantity, 0);
   const orderTotal = (selectedFlight?.price || 0) + ancillaryTotal;
   const orderCurrency = selectedFlight?.currency || 'USD';
+  const passengerDetailsReady = useMemo(
+    () => passengers.every((passenger, index) => validateSavedTraveler(fromPassenger(
+      passenger,
+      requirements[index] || emptyRequirements(),
+      { label: '', isDefault: index === 0 && savedTravelers.length === 0 },
+    )).ok),
+    [passengers, requirements, savedTravelers.length],
+  );
   const paymentNotice = selectedPaymentMethod === 'applepay'
     ? 'Apple Pay appears on Stripe Checkout when your Apple device, browser, and Wallet card are eligible.'
     : selectedPaymentMethod === 'stripe'
@@ -1279,6 +1288,10 @@ export default function AeroDrift() {
   const buildBookingDraft = useCallback((paymentProvider: string) => {
     if (!selectedFlight) return null;
 
+    const countryValue = selectedCountry.trim() || selectedDestinationAirport?.country?.trim() || "";
+    const destinationCountry = COUNTRY_OPTIONS.find(
+      (country) => country.code === countryValue.toUpperCase(),
+    )?.name || countryValue || undefined;
     const services = [
       ...selectedSeatEntries.map((entry) => ({ id: entry.seat.id, quantity: 1 })),
       ...selectedBagEntries.map((bag) => ({ id: bag.id, quantity: bag.quantity })),
@@ -1291,7 +1304,10 @@ export default function AeroDrift() {
 
     return {
       offerId: selectedFlight.id,
-      flight: selectedFlight,
+      flight: {
+        ...selectedFlight,
+        destinationCountry,
+      },
       departureDate: date,
       passengers: passengers.map((traveler, index) => ({
         ...traveler,
@@ -1320,7 +1336,17 @@ export default function AeroDrift() {
       currency: selectedFlight.currency || 'USD',
       paymentProvider,
     };
-  }, [billingAddress, date, passengers, requirements, selectedBagEntries, selectedSeatEntries, selectedFlight]);
+  }, [
+    billingAddress,
+    date,
+    passengers,
+    requirements,
+    selectedBagEntries,
+    selectedCountry,
+    selectedDestinationAirport,
+    selectedSeatEntries,
+    selectedFlight,
+  ]);
 
   const startPayPalCheckout = useCallback(async () => {
     if (!selectedFlight) return;
@@ -1457,7 +1483,16 @@ export default function AeroDrift() {
   };
 
   const handleCheckoutContinue = () => {
-    if (!selectedPaymentMethod) return;
+    if (!selectedPaymentMethod || !paymentMethods.some((method) => method.id === selectedPaymentMethod)) return;
+
+    if (!passengerDetailsReady) {
+      setShowCheckout(false);
+      setBookingDetailsComplete(false);
+      setActiveTravelerIndex(0);
+      setBookingError('Review all traveler and passport details before payment.');
+      setShowPassengerForm(true);
+      return;
+    }
 
     const missing = [billingAddress.line1, billingAddress.city, billingAddress.postalCode, billingAddress.country]
       .some((value) => !value.trim());
@@ -2011,7 +2046,7 @@ export default function AeroDrift() {
           flight={selectedFlight}
           dateLabel={date ? formatDate(date) : "Selected date"}
           passengers={passengers}
-          documentReady={requirements.every((requirement) => Boolean(requirement.passportNumber))}
+          documentReady={passengerDetailsReady}
           passengerLabels={passengers.map((traveler, index) =>
             `${traveler.given_name || "Traveler"} ${traveler.family_name || index + 1}`.trim(),
           )}

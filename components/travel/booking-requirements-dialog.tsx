@@ -3,9 +3,9 @@
 import { UserRound, X } from "lucide-react";
 import { useEffect } from "react";
 import { FieldLabel } from "../account/field-label";
-import { COUNTRY_OPTIONS } from "../../lib/profile-options";
 import type { BookingRequirements, SavedTravelerRecord } from "../../lib/traveler-records";
 import { PlaneLoader } from "../ui/plane-loader";
+import { SearchableCountrySelect } from "../ui/searchable-country-select";
 import {
   BAGGAGE_PREFERENCES,
   EMPTY_BOOKING_REQUIREMENTS,
@@ -157,6 +157,9 @@ export function BookingRequirementsDialog({
         <p className="mt-2 text-xs leading-5 text-[#718078]">
           These details are sent to the airline. Payment credentials are entered with the payment provider and never stored.
         </p>
+        <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">
+          Enter names exactly as shown on each valid, unexpired passport. Missing or malformed traveler details will prevent checkout; payment providers separately validate payment credentials.
+        </p>
 
         {error && (
           <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-700">
@@ -285,31 +288,23 @@ export function BookingRequirementsDialog({
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div>
               <FieldLabel htmlFor="booking-nationality">Nationality</FieldLabel>
-              <select
+              <SearchableCountrySelect
                 id="booking-nationality"
+                label="Nationality"
                 value={requirementsForPassenger.nationality}
-                onChange={(event) => onRequirementsChange({ nationality: event.target.value })}
+                onChange={(nationality) => onRequirementsChange({ nationality })}
                 className={inputClass}
-              >
-                <option value="">Choose a country</option>
-                {COUNTRY_OPTIONS.map((country) => (
-                  <option key={country.code} value={country.code}>{country.name}</option>
-                ))}
-              </select>
+              />
             </div>
             <div>
               <FieldLabel htmlFor="booking-residence">Country of residence</FieldLabel>
-              <select
+              <SearchableCountrySelect
                 id="booking-residence"
+                label="Country of residence"
                 value={requirementsForPassenger.countryOfResidence}
-                onChange={(event) => onRequirementsChange({ countryOfResidence: event.target.value })}
+                onChange={(countryOfResidence) => onRequirementsChange({ countryOfResidence })}
                 className={inputClass}
-              >
-                <option value="">Choose a country</option>
-                {COUNTRY_OPTIONS.map((country) => (
-                  <option key={country.code} value={country.code}>{country.name}</option>
-                ))}
-              </select>
+              />
             </div>
           </div>
         </fieldset>
@@ -374,17 +369,13 @@ export function BookingRequirementsDialog({
             </div>
             <div>
               <FieldLabel htmlFor="booking-passport-country">Issuing country</FieldLabel>
-              <select
+              <SearchableCountrySelect
                 id="booking-passport-country"
+                label="Passport issuing country"
                 value={requirementsForPassenger.passportIssuingCountry}
-                onChange={(event) => onRequirementsChange({ passportIssuingCountry: event.target.value })}
+                onChange={(passportIssuingCountry) => onRequirementsChange({ passportIssuingCountry })}
                 className={inputClass}
-              >
-                <option value="">Choose a country</option>
-                {COUNTRY_OPTIONS.map((country) => (
-                  <option key={country.code} value={country.code}>{country.name}</option>
-                ))}
-              </select>
+              />
             </div>
             <div>
               <FieldLabel htmlFor="booking-ktn">

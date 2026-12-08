@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { COUNTRY_OPTIONS } from "../../lib/profile-options";
 import type { SavedTravelerInput, SavedTravelerRecord, TravelerFieldErrors } from "../../lib/traveler-records";
 import {
   BAGGAGE_PREFERENCES,
@@ -10,6 +9,7 @@ import {
   validateSavedTraveler,
 } from "../../lib/traveler-records";
 import { PlaneLoader } from "../ui/plane-loader";
+import { SearchableCountrySelect } from "../ui/searchable-country-select";
 import { ErrorSummary } from "./error-summary";
 import { FieldLabel } from "./field-label";
 import { InlineFieldError } from "./inline-field-error";
@@ -73,19 +73,15 @@ function CountrySelect({
   return (
     <div>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <select
+      <SearchableCountrySelect
         id={id}
+        label={label}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
-        aria-invalid={Boolean(error)}
-        aria-describedby={error ? `${id}-error` : undefined}
+        onChange={onChange}
+        error={error}
+        ariaDescribedBy={error ? `${id}-error` : undefined}
         className={inputClass(error)}
-      >
-        <option value="">Choose a country</option>
-        {COUNTRY_OPTIONS.map((country) => (
-          <option key={country.code} value={country.code}>{country.name}</option>
-        ))}
-      </select>
+      />
       <InlineFieldError id={`${id}-error`} message={error} />
     </div>
   );

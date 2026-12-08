@@ -6,11 +6,13 @@ import { PlaneLoader } from "../ui/plane-loader";
 
 type ForgotPasswordFormProps = {
   initialEmail?: string;
+  mode?: "setup" | "reset";
 };
 
 const inputClass = "field-control";
 
-export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProps) {
+export function ForgotPasswordForm({ initialEmail = "", mode = "reset" }: ForgotPasswordFormProps) {
+  const isPasswordSetup = mode === "setup";
   const [email, setEmail] = useState(initialEmail);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -67,8 +69,8 @@ export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProp
       <div className="mt-6">
         <p role="status" className="rounded-xl border border-line bg-mint px-4 py-3 text-sm leading-6 text-forest">
           {emailDelivered
-            ? "Check your inbox for a one-time reset link. It expires in 30 minutes."
-            : "If an account with a password exists for this email, you’ll receive a one-time reset link shortly."}
+            ? "Check your inbox for a one-time password link. It expires in 30 minutes."
+            : "If an account exists for this email, you’ll receive a one-time link to set or reset its password shortly."}
         </p>
 
         {emailDelivered && (
@@ -85,7 +87,7 @@ export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProp
               href={devResetUrl.replace(/^https?:\/\/[^/]+/, "")}
               className="mt-2 block break-all text-sm font-bold text-forest underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest"
             >
-              Open the password reset link
+              Open the password link
             </Link>
             <p className="mt-2 text-xs leading-5 text-[#718078]">
               {emailDelivered
@@ -130,7 +132,7 @@ export function ForgotPasswordForm({ initialEmail = "" }: ForgotPasswordFormProp
 
       <button type="submit" disabled={isSubmitting} className="btn-primary mt-6 w-full">
         {isSubmitting && <PlaneLoader size={22} decorative />}
-        {isSubmitting ? "Sending link…" : "Send reset link"}
+        {isSubmitting ? "Sending link…" : isPasswordSetup ? "Send password link" : "Send reset link"}
       </button>
 
       <p className="mt-5 text-center text-sm">

@@ -35,6 +35,7 @@ export type DuffelOrderDraft = {
     arrival?: string;
     departureAt?: string;
     arrivalAt?: string;
+    destinationCountry?: string;
   };
   requirements?: unknown;
   billingAddress?: unknown;
