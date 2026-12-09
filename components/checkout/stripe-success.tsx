@@ -16,6 +16,7 @@ import { SiteFooter } from "../ui/site-footer";
 import { SiteHeader } from "../ui/site-header";
 import { PlaneLoader } from "../ui/plane-loader";
 import { getTicketExpiryDate } from "../../lib/ticket-validity";
+import { redirectToBookingMessage } from "../../lib/booking-messages";
 
 type ConfirmedPassenger = {
   title: "mr" | "ms";
@@ -71,9 +72,9 @@ const formatDate = (value: string | null) => {
 const fullName = (passenger: ConfirmedPassenger) =>
   `${passenger.title === "ms" ? "Ms" : "Mr"} ${passenger.given_name} ${passenger.family_name}`.trim();
 
-export function StripeSuccess({ sessionId }: { sessionId: string }) {
+export function StripeSuccess({ sessionId, scope }: { sessionId: string; scope: string }) {
   const [state, setState] = useState<LoadState>(sessionId ? "loading" : "missing");
-  const [booking, setBooking] = useState<ConfirmedBooking | null>(null);
+  const [booking] = useState<ConfirmedBooking | null>(null);
   const [error, setError] = useState("");
   const [isBookingUncertain, setIsBookingUncertain] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -111,26 +112,42 @@ export function StripeSuccess({ sessionId }: { sessionId: string }) {
             }, 2500);
             return;
           }
-          setError(result.error || "The booking could not be confirmed.");
-          setIsBookingUncertain(result.uncertain === true);
-          setState("error");
+          const uncertain = result.uncertain === true;
+          redirectToBookingMessage({
+            status: uncertain ? "attention" : "failed",
+            title: uncertain ? "Booking status needs checking" : "Flight booking was not completed",
+            body: result.error || "The booking could not be confirmed.",
+            reference: sessionId,
+            scope,
+          });
           return;
         }
 
-        setBooking(result);
-        setState("success");
+        redirectToBookingMessage({
+          status: "success",
+          title: "Flight booking confirmed",
+          body: "Your Stripe payment and flight booking were successful. View Bookings for your ticket.",
+          route: result.flight?.route,
+          reference: result.bookingReference,
+          scope,
+        });
       })
       .catch((fetchError: unknown) => {
         if (cancelled || (fetchError instanceof DOMException && fetchError.name === "AbortError")) return;
-        setError("The confirmation could not be loaded. Check your connection and try again.");
-        setState("error");
+        redirectToBookingMessage({
+          status: "attention",
+          title: "Booking confirmation needs checking",
+          body: "The confirmation could not be loaded. Check your connection and visit Bookings before trying again.",
+          reference: sessionId,
+          scope,
+        });
       });
 
     return () => {
       cancelled = true;
       controller.abort();
     };
-  }, [attempt, sessionId]);
+  }, [attempt, scope, sessionId]);
 
   const retry = useCallback(() => {
     setState("loading");

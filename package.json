@@ -2,17 +2,22 @@
   "name": "aerodrift",
   "version": "0.1.0",
   "private": true,
+  "main": "desktop/main.mjs",
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",
     "db:deploy": "prisma migrate deploy",
     "db:status": "prisma migrate status",
+    "desktop:dev": "electron .",
+    "desktop:dist": "electron-builder --win nsis --publish never",
+    "desktop:publish": "electron-builder --win nsis --publish always",
     "start": "next start",
     "lint": "eslint"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
     "country-list": "^2.3.0",
+    "electron-updater": "^6.8.11",
     "libphonenumber-js": "^1.13.11",
     "lucide-react": "^1.7.0",
     "next": "^16.3.2",
@@ -39,8 +44,52 @@
     "@types/web-push": "^3.6.4",
     "eslint": "^9",
     "eslint-config-next": "16.2.2",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
     "prisma": "^5.22.0",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "build": {
+    "appId": "com.glitchboundgc.aerodrift",
+    "productName": "AeroDrift",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "desktop/**/*",
+      "public/icons/aerodrift-512.png",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "public/icons/aerodrift-512.png",
+      "artifactName": "AeroDrift-Setup-${version}-${arch}.${ext}",
+      "publisherName": ["AeroDrift Travels Co."],
+      "forceCodeSigning": true
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AeroDrift"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "glitchboundgc-cmd",
+        "repo": "AeroDrift",
+        "releaseType": "release"
+      }
+    ],
+    "protocols": [
+      {
+        "name": "AeroDrift sign-in",
+        "schemes": ["aerodrift"]
+      }
+    ]
   }
 }

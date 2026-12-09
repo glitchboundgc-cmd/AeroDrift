@@ -31,6 +31,7 @@ model User {
   pushSubscriptions            PushSubscription[]
   itineraryPlans               ItineraryPlan[]
   passwordResetTokens          PasswordResetToken[]
+  desktopLoginCodes            DesktopLoginCode[]
 
   @@index([email])
 }
@@ -45,6 +46,22 @@ model PasswordResetToken {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+model DesktopLoginCode {
+  id                 String    @id @default(cuid())
+  userId             String
+  codeHash           String    @unique
+  provider           String
+  providerAccountId  String
+  emailVerified      Boolean   @default(false)
+  expiresAt          DateTime
+  usedAt             DateTime?
+  createdAt          DateTime  @default(now())
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model TravelerProfile {

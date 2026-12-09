@@ -14,6 +14,8 @@ type AuthPanelProps = {
   errorMessage: string;
   oauthUnavailable: boolean;
   initialEmail?: string;
+  desktopCode?: string;
+  desktopProvider?: "google" | "credentials";
 };
 
 const panelCopy: Record<AuthIntent, {
@@ -49,6 +51,8 @@ export function AuthPanel({
   errorMessage,
   oauthUnavailable,
   initialEmail,
+  desktopCode,
+  desktopProvider,
 }: AuthPanelProps) {
   const copy = panelCopy[intent];
 
@@ -79,7 +83,12 @@ export function AuthPanel({
         <span className="h-px flex-1 bg-line" />
       </div>
 
-      <GoogleSignInButton callbackUrl={signInCallbackUrl} disabled={oauthUnavailable} />
+      <GoogleSignInButton
+        callbackUrl={signInCallbackUrl}
+        desktopCode={desktopCode}
+        desktopProvider={desktopProvider}
+        disabled={oauthUnavailable}
+      />
 
       {oauthUnavailable && (
         <p className="mt-3 text-[11px] leading-5 text-muted">

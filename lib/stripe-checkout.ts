@@ -207,7 +207,10 @@ export async function createStripeCheckoutSession(
         },
       }],
       success_url: `${origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${origin}/?stripe=cancelled`,
+      cancel_url: `${origin}/Account/messages?${new URLSearchParams({
+        outcome: "cancelled",
+        messageId: `cancelled:${reference}`,
+      }).toString()}`,
       locale: "auto",
     }, { idempotencyKey: `stripe-checkout-${reference}` });
 

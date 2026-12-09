@@ -19,6 +19,7 @@
 
 # production
 /build
+/release/
 
 # local Prisma database
 /prisma/dev.db

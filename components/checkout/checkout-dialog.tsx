@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, CheckCircle2, CreditCard, Pencil, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, Check, CheckCircle2, CircleAlert, CreditCard, Pencil, ShieldCheck, X } from "lucide-react";
 import type { BagAncillary, PassengerAncillaries } from "../../lib/duffel-ancillaries";
 import type { Flight } from "../../lib/flight-types";
 import { usePresence } from "../ui/use-presence";
@@ -194,13 +194,20 @@ export function CheckoutDialog({
                       </span>
                       <span className="mt-0.5 block truncate text-xs text-muted">{passenger.email}</span>
                     </span>
-                    <span className="flex items-center gap-1.5 text-[11px] font-semibold text-success">
-                      <CheckCircle2 aria-hidden="true" size={14} />
-                      {documentReady ? "Passport ready" : "Details added"}
+                    <span className={`flex items-center gap-1.5 text-[11px] font-semibold ${documentReady ? "text-success" : "text-danger"}`}>
+                      {documentReady
+                        ? <CheckCircle2 aria-hidden="true" size={14} />
+                        : <CircleAlert aria-hidden="true" size={14} />}
+                      {documentReady ? "Checks passed" : "Review required"}
                     </span>
                   </li>
                 ))}
               </ul>
+              <p id="traveler-validation-status" role="status" aria-live="polite" className={`mt-3 text-xs leading-5 ${documentReady ? "text-success" : "text-danger"}`}>
+                {documentReady
+                  ? `All ${passengers.length} traveler${passengers.length === 1 ? "" : "s"} passed required completeness, format, and expiry checks.`
+                  : "Traveler details are checked as you edit. Complete all required details before continuing to payment."}
+              </p>
             </section>
 
             <section aria-labelledby="seats-bags-title" className="border-t border-line pt-6">
@@ -388,6 +395,7 @@ export function CheckoutDialog({
             <button
               type="button"
               disabled={!canContinue}
+              aria-describedby="traveler-validation-status"
               onClick={onContinue}
               className="btn-primary mt-4 w-full disabled:cursor-not-allowed disabled:opacity-50 disabled:grayscale"
             >

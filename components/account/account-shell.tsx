@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { CalendarDays, LayoutDashboard, Settings2, SlidersHorizontal, Users } from "lucide-react";
+import { CalendarDays, LayoutDashboard, MessageSquareText, Settings2, SlidersHorizontal, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { getInitials } from "../../lib/account-profile";
 import { AccountSignOutButton } from "./account-sign-out-button";
 import { NotificationBell } from "../ui/notification-bell";
 
-export type AccountSection = "overview" | "travelers" | "bookings" | "preferences";
+export type AccountSection = "overview" | "travelers" | "bookings" | "messages" | "preferences";
 
 type AccountShellProps = {
   active: AccountSection;
@@ -19,6 +19,7 @@ const navItems = [
   { id: "overview", href: "/Account", label: "Overview", Icon: LayoutDashboard },
   { id: "travelers", href: "/Account/travelers", label: "Travelers", Icon: Users },
   { id: "bookings", href: "/Account/bookings", label: "Bookings", Icon: CalendarDays },
+  { id: "messages", href: "/Account/messages", label: "Messages", Icon: MessageSquareText },
   { id: "preferences", href: "/Account/preferences", label: "Settings", Icon: SlidersHorizontal },
 ] as const;
 

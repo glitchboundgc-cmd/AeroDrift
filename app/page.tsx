@@ -29,6 +29,7 @@ import type { Destination } from '../lib/destinations';
 import { normalizeCountrySearch } from '../lib/destination-search';
 import { downloadTicketPdf } from '../lib/download-ticket-pdf';
 import { getTicketExpiryDate } from '../lib/ticket-validity';
+import { redirectToBookingMessage } from '../lib/booking-messages';
 import type { BagAncillary, PassengerAncillaries } from '../lib/duffel-ancillaries';
 import type { Flight, FlightDateSuggestion, FlightSearchMeta } from '../lib/flight-types';
 import { getAreaCode } from '../lib/phone';
@@ -349,7 +350,6 @@ export default function AeroDrift() {
   const [searchError, setSearchError] = useState('');
   const [paypalLoading, setPaypalLoading] = useState(false);
   const [paypalError, setPaypalError] = useState('');
-  const [paypalSuccess, setPaypalSuccess] = useState('');
   const [bookingConfirmation, setBookingConfirmation] = useState<BookingConfirmation | null>(null);
   const [isDownloadingTicket, setIsDownloadingTicket] = useState(false);
   const [ticketDownloadError, setTicketDownloadError] = useState("");
@@ -372,12 +372,13 @@ export default function AeroDrift() {
   const [isCompletingOrder, setIsCompletingOrder] = useState(false);
   const [stripeLoading, setStripeLoading] = useState(false);
   const [flightSearchMeta, setFlightSearchMeta] = useState<FlightSearchMeta | null>(null);
-  const { status: sessionStatus } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
   const [savedTravelers, setSavedTravelers] = useState<SavedTravelerRecord[]>([]);
   const [savedTravelerIds, setSavedTravelerIds] = useState<string[]>(['']);
   const [saveTravelerDetails, setSaveTravelerDetails] = useState(true);
   const [travelerSaveNotice, setTravelerSaveNotice] = useState('');
   const shouldPrefillTraveler = useRef(true);
+  const paypalReturnProcessed = useRef(false);
 
   const focusOrigin = () => {
     window.setTimeout(() => document.getElementById('origin')?.focus(), 0);
@@ -514,6 +515,7 @@ export default function AeroDrift() {
   });
 
   useEffect(() => {
+    if (sessionStatus === "loading" || paypalReturnProcessed.current) return;
     const params = new URLSearchParams(window.location.search);
     if (params.get('planFlight') === '1') {
       const destination = params.get('destination')?.trim() || '';
@@ -542,8 +544,20 @@ export default function AeroDrift() {
     if (params.get('personalized') === '1') {
       window.setTimeout(() => document.getElementById('destinations')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
     }
+    if (params.get('paypal') === 'cancelled') {
+      paypalReturnProcessed.current = true;
+      redirectToBookingMessage({
+        status: "cancelled",
+        title: "PayPal checkout cancelled",
+        body: "Checkout was cancelled before your flight booking was confirmed.",
+        scope: session?.user?.email || "anonymous",
+      });
+      return;
+    }
+
     if (params.get('paypal') !== 'success' || !params.get('token')) return;
 
+    paypalReturnProcessed.current = true;
     setPaypalLoading(true);
     fetch(cacheBust('/api/paypal/capture-order'), {
       method: 'POST',
@@ -556,7 +570,13 @@ export default function AeroDrift() {
         if (!response.ok) throw new Error(result.error || 'Payment capture failed.');
         const draft = sessionStorage.getItem('aerodrift-booking');
         if (!draft) {
-          setPaypalSuccess(`PayPal payment completed. Confirmation: ${result.captureId || result.orderId}`);
+          redirectToBookingMessage({
+            status: "attention",
+            title: "Payment captured; booking needs checking",
+            body: "PayPal captured the payment, but the flight booking details were unavailable to confirm the ticket. Check Bookings before trying again.",
+            reference: result.captureId || result.orderId,
+            scope: session?.user?.email || "anonymous",
+          });
           return;
         }
         const bookingResponse = await fetch('/api/duffel/order', {
@@ -568,12 +588,26 @@ export default function AeroDrift() {
         if (!bookingResponse.ok) throw new Error(`Booking unsuccessful: ${booking.error || 'Payment succeeded, but ticket booking failed.'}`);
         const savedBooking = JSON.parse(draft) as BookingDraft;
         setBookingConfirmation(buildBookingConfirmation(booking as OrderResponse, savedBooking));
-        setPaypalSuccess(`Ticket booked. Booking reference: ${booking.bookingReference || booking.orderId}`);
         sessionStorage.removeItem('aerodrift-booking');
+        redirectToBookingMessage({
+          status: "success",
+          title: "Flight booking confirmed",
+          body: "Your PayPal payment and flight booking were successful. View Bookings for your ticket.",
+          route: savedBooking.flight?.route,
+          reference: booking.bookingReference || booking.orderId,
+          scope: session?.user?.email || "anonymous",
+        });
       })
-      .catch((error) => setPaypalError(error instanceof Error ? error.message : 'Payment capture failed.'))
+      .catch((error) => {
+        redirectToBookingMessage({
+          status: "failed",
+          title: "Flight booking was not completed",
+          body: error instanceof Error ? error.message : "Payment capture or flight booking failed.",
+          scope: session?.user?.email || "anonymous",
+        });
+      })
       .finally(() => setPaypalLoading(false));
-  }, []);
+  }, [session?.user?.email, sessionStatus]);
 
   const filteredCountries = useMemo(() => {
     const normalizedQuery = normalizeCountrySearch(query);
@@ -1212,14 +1246,15 @@ export default function AeroDrift() {
     + selectedBagEntries.reduce((sum, bag) => sum + bag.amount * bag.quantity, 0);
   const orderTotal = (selectedFlight?.price || 0) + ancillaryTotal;
   const orderCurrency = selectedFlight?.currency || 'USD';
-  const passengerDetailsReady = useMemo(
-    () => passengers.every((passenger, index) => validateSavedTraveler(fromPassenger(
+  const passengerValidationResults = useMemo(
+    () => passengers.map((passenger, index) => validateSavedTraveler(fromPassenger(
       passenger,
       requirements[index] || emptyRequirements(),
       { label: '', isDefault: index === 0 && savedTravelers.length === 0 },
-    )).ok),
+    ))),
     [passengers, requirements, savedTravelers.length],
   );
+  const passengerDetailsReady = passengerValidationResults.every((result) => result.ok);
   const paymentNotice = selectedPaymentMethod === 'applepay'
     ? 'Apple Pay appears on Stripe Checkout when your Apple device, browser, and Wallet card are eligible.'
     : selectedPaymentMethod === 'stripe'
@@ -1447,11 +1482,24 @@ export default function AeroDrift() {
       if (!response.ok) throw new Error(order.error || 'Booking could not be completed.');
 
       setBookingConfirmation(buildBookingConfirmation(order, draft));
-      setPaypalSuccess(`Ticket booked. Booking reference: ${order.bookingReference || order.orderId}`);
       sessionStorage.removeItem('aerodrift-booking');
       setShowCheckout(false);
+      redirectToBookingMessage({
+        status: "success",
+        title: "Flight booking confirmed",
+        body: "Your flight booking was successful. View Bookings for your ticket.",
+        route: draft.flight?.route,
+        reference: order.bookingReference || order.orderId,
+        scope: session?.user?.email || "anonymous",
+      });
     } catch (error) {
-      setCheckoutError(error instanceof Error ? error.message : 'Booking could not be completed.');
+      redirectToBookingMessage({
+        status: "failed",
+        title: "Flight booking was not completed",
+        body: error instanceof Error ? error.message : "Booking could not be completed.",
+        route: selectedFlight.route,
+        scope: session?.user?.email || "anonymous",
+      });
     } finally {
       setIsCompletingOrder(false);
     }
@@ -1485,11 +1533,18 @@ export default function AeroDrift() {
   const handleCheckoutContinue = () => {
     if (!selectedPaymentMethod || !paymentMethods.some((method) => method.id === selectedPaymentMethod)) return;
 
-    if (!passengerDetailsReady) {
+    const invalidPassengerIndex = passengerValidationResults.findIndex((result) => !result.ok);
+    if (invalidPassengerIndex !== -1) {
+      const invalidPassenger = passengerValidationResults[invalidPassengerIndex];
+      const firstError = invalidPassenger && !invalidPassenger.ok
+        ? Object.values(invalidPassenger.fieldErrors)[0]
+        : "";
       setShowCheckout(false);
       setBookingDetailsComplete(false);
-      setActiveTravelerIndex(0);
-      setBookingError('Review all traveler and passport details before payment.');
+      setActiveTravelerIndex(invalidPassengerIndex);
+      setBookingError(firstError
+        ? `Traveler ${invalidPassengerIndex + 1}: ${firstError}`
+        : `Review traveler ${invalidPassengerIndex + 1} details before payment.`);
       setShowPassengerForm(true);
       return;
     }
@@ -2028,15 +2083,13 @@ export default function AeroDrift() {
 
       <SiteFooter savedCount={favorites.length} />
 
-      {(paypalError || (paypalSuccess && !bookingConfirmation)) && (
+      {paypalError && (
         <div
-          role={paypalError ? "alert" : "status"}
+          role="alert"
           className="fixed bottom-5 right-5 z-[90] w-[calc(100%-2.5rem)] max-w-sm animate-toast rounded-xl border border-line bg-paper p-4 shadow-[0_18px_50px_rgba(23,55,44,0.16)]"
         >
-          <p className={`text-xs font-bold ${paypalError ? "text-danger" : "text-forest"}`}>
-            {paypalError ? "Payment update" : "Payment complete"}
-          </p>
-          <p className="mt-1 text-xs leading-5 text-muted">{paypalError || paypalSuccess}</p>
+          <p className="text-xs font-bold text-danger">Payment update</p>
+          <p className="mt-1 text-xs leading-5 text-muted">{paypalError}</p>
         </div>
       )}
 

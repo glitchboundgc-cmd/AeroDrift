@@ -1,3 +1,5 @@
+import { MessageSquareText } from "lucide-react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountShell } from "../../../components/account/account-shell";
 import { AccountSetupForm } from "../../../components/account/account-setup-form";
@@ -66,6 +68,19 @@ export default async function AccountPreferencesPage() {
       </p>
 
       <AppearanceSetting />
+
+      <Link
+        href="/Account/messages"
+        className="mt-5 flex items-center gap-3 rounded-xl border border-line bg-paper p-4 transition hover:border-line-strong hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest"
+      >
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-mint text-forest">
+          <MessageSquareText aria-hidden="true" size={16} />
+        </span>
+        <span>
+          <span className="block text-sm font-bold text-ink">Messages</span>
+          <span className="mt-0.5 block text-xs text-muted">Check flight booking and checkout updates.</span>
+        </span>
+      </Link>
 
       {loadFailed ? (
         <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

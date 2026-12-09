@@ -2,11 +2,13 @@
 
 import { signIn } from "next-auth/react";
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PlaneLoader } from "../ui/plane-loader";
 
 type GoogleSignInButtonProps = {
   callbackUrl: string;
+  desktopCode?: string;
+  desktopProvider?: "google" | "credentials";
   label?: string;
   tone?: "light" | "dark";
   disabled?: boolean;
@@ -15,21 +17,54 @@ type GoogleSignInButtonProps = {
 
 export function GoogleSignInButton({
   callbackUrl,
+  desktopCode,
+  desktopProvider,
   label = "Continue with Google",
   tone = "light",
   disabled = false,
   className = "",
 }: GoogleSignInButtonProps) {
-  const [isRedirecting, setIsRedirecting] = useState(false);
+  const [isRedirecting, setIsRedirecting] = useState(Boolean(desktopCode));
   const [error, setError] = useState("");
+  const desktopSignInStarted = useRef(false);
+
+  useEffect(() => {
+    if (!desktopCode || !desktopProvider || desktopSignInStarted.current) return;
+    desktopSignInStarted.current = true;
+
+    void signIn("desktop", {
+      code: desktopCode,
+      provider: desktopProvider,
+      callbackUrl,
+      redirect: false,
+    })
+      .then((result) => {
+        if (!result || result.error || !result.url) {
+          setError("Desktop sign-in could not be completed. Return to AeroDrift and try again.");
+          setIsRedirecting(false);
+          return;
+        }
+
+        window.location.assign(result.url);
+      })
+      .catch(() => {
+        setError("Desktop sign-in could not be completed. Return to AeroDrift and try again.");
+        setIsRedirecting(false);
+      });
+  }, [callbackUrl, desktopCode, desktopProvider]);
 
   const handleSignIn = async () => {
-    if (disabled || isRedirecting) return;
+    if (disabled || isRedirecting || desktopCode) return;
 
     setError("");
     setIsRedirecting(true);
 
     try {
+      if (window.aerodriftDesktop) {
+        await window.aerodriftDesktop.startGoogleSignIn(callbackUrl);
+        return;
+      }
+
       // NextAuth v4 starts OAuth through a POST carrying the CSRF token.
       // A plain link to /api/auth/signin/google only loops back with an error.
       await signIn(
@@ -65,7 +100,9 @@ export function GoogleSignInButton({
             <Image src="/google-g-logo.png" alt="" width={18} height={18} />
           </span>
         )}
-        {isRedirecting ? "Opening Google…" : label}
+        {isRedirecting
+          ? desktopCode ? "Signing in to AeroDrift…" : window.aerodriftDesktop ? "Opening your browser…" : "Opening Google…"
+          : label}
       </button>
 
       {error && (
